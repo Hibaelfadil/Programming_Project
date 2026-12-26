@@ -6,3 +6,7 @@ class complex created;
 parsing functions created;
 tests in the works;
 
+Person 4 (Roaa):
+- Implemented `isSquareMatrix` and `calculateDeterminant` for `Complex Matrix[100][100]` (supporting matrices up to 100x100) using Gaussian elimination with partial pivoting.
+- Added standalone unit tests in `test_determinant.cpp` (with float values and no user input prompts) covering real, complex, singular, non-square, and 100x100 matrices.
+- AI Usage: Used AI / GitHub Copilot to adapt the Gaussian elimination algorithm for `Complex` numbers, handle edge cases, and write unit test cases.
