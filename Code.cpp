@@ -145,6 +145,83 @@ bool parse_Complex(const string& token, Complex& result){
     result.setValue(realValue, sign * imaginary_magnitude);
     return true;
 }
+/////////////////////////////////////////////////////////////////////////////
+////////End of parser///////////// below is Determinant (Person #4)//////////
+
+// Checks if the matrix is square and within 1..100 bounds
+bool isSquareMatrix(int rows, int cols) {
+    return (rows > 0 && rows <= 100 && rows == cols);
+}
+
+// Helper to get magnitude squared of a Complex number for partial pivoting
+float complexMagnitudeSq(const Complex& z) {
+    float r = z.getReal();
+    float im = z.getImaginary();
+    return (r * r) + (im * im);
+}
+
+// Computes the determinant of a Complex matrix up to 100x100
+Complex calculateDeterminant(Complex mat[100][100], int rows, int cols, bool& isValid) {
+    if (!isSquareMatrix(rows, cols)) {
+        isValid = false;
+        return Complex(0, 0);
+    }
+
+    isValid = true;
+    int n = rows;
+
+    // Copy into a temporary 100x100 matrix so the original Matrix is not modified
+    Complex temp[100][100];
+    for (int r = 0; r < n; ++r) {
+        for (int c = 0; c < n; ++c) {
+            temp[r][c] = mat[r][c];
+        }
+    }
+
+    Complex det(1.0f, 0.0f);
+    const float EPSILON = 1e-12f;
+
+    for (int i = 0; i < n; ++i) {
+        // Partial pivoting: find row with largest magnitude in column i
+        int pivotRow = i;
+        float maxMag = complexMagnitudeSq(temp[i][i]);
+        for (int row = i + 1; row < n; ++row) {
+            float mag = complexMagnitudeSq(temp[row][i]);
+            if (mag > maxMag) {
+                maxMag = mag;
+                pivotRow = row;
+            }
+        }
+
+        // If pivot is zero, the matrix is singular (determinant = 0)
+        if (maxMag < EPSILON) {
+            return Complex(0, 0);
+        }
+
+        // Swap rows if needed (swapping flips the sign of the determinant)
+        if (pivotRow != i) {
+            for (int col = i; col < n; ++col) {
+                Complex swapTemp = temp[i][col];
+                temp[i][col] = temp[pivotRow][col];
+                temp[pivotRow][col] = swapTemp;
+            }
+            det = Complex(-det.getReal(), -det.getImaginary());
+        }
+
+        det = det * temp[i][i];
+
+        // Eliminate entries below the pivot
+        for (int row = i + 1; row < n; ++row) {
+            Complex factor = temp[row][i] / temp[i][i];
+            for (int col = i + 1; col < n; ++col) {
+                temp[row][col] = temp[row][col] - (factor * temp[i][col]);
+            }
+        }
+    }
+
+    return det;
+}
+
 ////////////person 3 (mariam) transpose, multiply, power /////////
 // Copies the used part (rows x cols) of one matrix into another matrix.
 void copy_matrix(const Complex from[100][100], int rows, int cols, Complex to[100][100]){
