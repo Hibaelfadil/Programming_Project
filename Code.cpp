@@ -221,8 +221,79 @@ Complex calculateDeterminant(Complex mat[100][100], int rows, int cols, bool& is
 
     return det;
 }
+
+////////////person 3 (mariam) transpose, multiply, power /////////
+// Copies the used part (rows x cols) of one matrix into another matrix.
+void copy_matrix(const Complex from[100][100], int rows, int cols, Complex to[100][100]){
+    for(int i = 0; i < rows; i++){
+        for(int j = 0; j < cols; j++){
+            to[i][j] = from[i][j];
+        }
+    }
 }
 
+// Transpose: every row of A becomes a column of result.
+// A is rows x cols, so result is cols x rows.
+void transpose(const Complex A[100][100], int rows, int cols, Complex result[100][100]){
+    for(int i = 0; i < rows; i++){
+        for(int j = 0; j < cols; j++){
+            result[j][i] = A[i][j];
+        }
+    }
+}
+
+// Multiply: result = A * B. The result is rowsA x colsB.
+// Returns false if the sizes do not match (ERROR).
+// result must be a different array from A and B.
+bool multiply(const Complex A[100][100], int rowsA, int colsA,
+              const Complex B[100][100], int rowsB, int colsB,
+              Complex result[100][100]){
+    if(colsA != rowsB){
+        return false;
+    }
+    for(int i = 0; i < rowsA; i++){
+        for(int j = 0; j < colsB; j++){
+            Complex sum; // starts at 0
+            for(int k = 0; k < colsA; k++){
+                sum = sum + A[i][k] * B[k][j];
+            }
+            result[i][j] = sum;
+        }
+    }
+    return true;
+}
+
+// Converts the text the user typed for the power into an int.
+// Returns false if it is not a positive integer: "-2", "2.5", "0", "abc" or empty.
+bool parse_power(const string& text, int& p){
+    if(text.empty() || text.length() > 9){ // more than 9 digits may not fit in an int
+        return false;
+    }
+    for(size_t i = 0; i < text.length(); i++){
+        if(text[i] < '0' || text[i] > '9'){
+            return false;
+        }
+    }
+    p = stoi(text);
+    return p >= 1;
+}
+
+// Power: result = A * A * ... * A (p times).
+// Returns false if A is not square or p is not positive (the program must then print ERROR).
+// result must be a different array from A.
+bool power(const Complex A[100][100], int rows, int cols, int p, Complex result[100][100]){
+    if(rows != cols || p < 1){
+        return false;
+    }
+    Complex temp[100][100];
+    copy_matrix(A, rows, cols, result); // result = A, which is A to the power 1
+    for(int step = 2; step <= p; step++){
+        multiply(result, rows, cols, A, rows, cols, temp); // temp = result * A
+        copy_matrix(temp, rows, cols, result);             // result = temp
+    }
+    return true;
+}
+////////////////////person 3 End /////////////////////////////////////////////////////////////////
 int main(){
     string s;
     getline(cin, s);
