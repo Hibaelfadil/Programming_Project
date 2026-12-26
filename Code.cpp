@@ -1,1 +1,212 @@
 //Code will be placed here
+#include <iostream>
+#include <vector>
+#include <string>
+#include <cmath>
+#include <sstream>
+#include <stdexcept> // not necessary but makes sure all compilers will be ale to compile the code
+#include <cctype> // provides character classification eg isdigit , isspace
+using namespace std;
+
+class Complex{
+    private:
+        float real;
+        float imaginary;
+    public:
+    Complex() : real(0), imaginary(0) {}
+    Complex(float x, float y) : real(x), imaginary(y) {}
+    void setValue(float r, float i){
+        real = r;
+        imaginary = i;
+    }
+    float getReal() const{
+        return real;
+    }
+    float getImaginary() const{
+        return imaginary;
+    }
+    Complex operator+(const Complex& z) const {
+        Complex zz;
+        zz.real = real + z.real;
+        zz.imaginary = imaginary + z.imaginary;
+        return zz;
+    }
+    Complex operator-(const Complex& z) const{
+        Complex zz;
+        zz.real = real - z.real;
+        zz.imaginary = imaginary - z.imaginary;
+        return zz;
+    }
+    Complex operator*(const Complex& z) const{
+        float a = (real * z.real) - (imaginary * z.imaginary);
+        float b = (real * z.imaginary) + (imaginary * z.real);
+        return Complex(a, b);
+    }
+    Complex operator/(const Complex& z) const {
+        float denominator = (z.real * z.real) + (z.imaginary * z.imaginary);
+        if (denominator == 0){
+            throw std::runtime_error("ERROR");
+        }
+        float a = ((real * z.real) + (imaginary * z.imaginary)) / denominator;
+        float b = ((imaginary * z.real) - (real * z.imaginary)) / denominator;
+        return Complex(a, b);
+    }
+};
+
+ostream& operator<<(ostream& out, const Complex& z){
+    float realPart = z.getReal();
+    float imaginaryPart = z.getImaginary();
+    if(std::abs(realPart) < 1e-6){
+        realPart = 0;
+    }
+    if(std::abs(imaginaryPart) < 1e-6){
+        imaginaryPart = 0;
+    }
+    if(imaginaryPart == 0){
+        return out << realPart;
+    }
+    if(realPart == 0){
+        if(imaginaryPart > 0){
+            return out << "i" << imaginaryPart;}
+        else{
+            return out << "-i" << std::abs(imaginaryPart);
+        }
+    }
+    if(imaginaryPart > 0){
+        return out << realPart << "+i" << imaginaryPart;
+    }
+    else{
+        return out << realPart << "-i" << std::abs(imaginaryPart);
+    }}
+
+/////////////////////////////////////////////////////////////////////////////
+////////End of Complex class///// below is parser///////////////////////////
+
+bool parse_float(const string& str, float& value){
+    if(str.empty() || isspace(str[0])){
+        return false;
+    }
+    if(str == "+" || str == "-"){
+        return false;
+    }
+    try{
+        size_t position = 0;
+        value = std::stof(str, &position);
+        return position == str.length();
+    }
+    catch(...){
+        return false;
+    }
+}
+bool parse_Complex(const string& token, Complex& result){
+    if(token.empty()){
+        return false;
+    }
+    size_t i_position = token.find('i');
+    //Case 1: real number only:
+    if(i_position == string::npos){
+        float r = 0;
+        if(!parse_float(token, r)){
+            return false;
+        }
+        result.setValue(r, 0);
+        return true;
+    }
+    if(token.find('i' , i_position + 1) != string::npos){
+        return false;
+    }
+    string real_number = token.substr(0, i_position);
+    string imaginary_number = token.substr(i_position + 1);
+
+    if(imaginary_number.empty() || imaginary_number[0] == '+' || imaginary_number[0] == '-'){
+        return false;
+    }
+    float imaginary_magnitude =0;
+    if(!parse_float(imaginary_number, imaginary_magnitude)){
+        return false;
+    }
+    //Case 2: imaginary number only:
+    if(real_number.empty() || real_number == "+" || real_number == "-"){
+        float sign = (real_number == "-")? -1.0f : 1.0f;
+        result.setValue(0, sign*imaginary_magnitude);
+        return true;
+    }
+    //Case 3: both real and imaginary parts:
+    char signChar = real_number.back();
+    if(signChar != '+' && signChar != '-'){
+        return false; 
+    }
+    string realString = real_number.substr(0, real_number.length() -1);
+    float realValue = 0;
+    if(!parse_float(realString, realValue)){
+        return false;
+    }
+    float sign = (signChar == '-') ? -1.0f : 1.0f;
+    result.setValue(realValue, sign * imaginary_magnitude);
+    return true;
+}
+
+int main(){
+    string s;
+    getline(cin, s);
+    if(s.length() < 3){
+        cout << "ERROR\n";
+        return 0;
+    }
+    if(s[0] != '[' || s[s.length() - 1] != ']'){
+        cout << "ERROR\n";
+        return 0;
+    }
+    for(int i = 1; i < s.length() -1; i++){
+        if(s[i] == '[' || s[i] == ']'){
+            cout << "ERROR\n";
+            return 0;
+        }
+    }
+    string inner_part = s.substr(1, s.length() - 2);
+    if(inner_part[0] == ';' || inner_part[inner_part.length() -1] == ';'){
+        cout << "ERROR\n";
+        return 0;
+    }
+    stringstream rowSplitter(inner_part);
+    string row;
+    Complex Matrix[100][100];
+    int rowCount = 0;
+    int expected_column_count = -1;
+    while(getline(rowSplitter, row, ';')){
+        if(rowCount >= 100){
+            cout << "ERROR\n";
+            return 0;
+        }
+        stringstream tokenSplitter(row);
+        string token;
+        int columnCount = 0;
+        while (tokenSplitter >> token){
+            if(columnCount >= 100){
+                cout << "ERROR\n";
+                return 0;
+            }
+            Complex value;
+            if(!parse_Complex(token, value)){
+                cout << "ERROR\n";
+                return 0;
+            }
+            Matrix[rowCount][columnCount] = value;
+            columnCount++;
+        }
+        if(columnCount == 0){
+            cout << "ERROR\n";
+            return 0;
+        }
+        if(expected_column_count == -1){
+            expected_column_count = columnCount;
+        }
+        else if(columnCount != expected_column_count){
+            cout << "ERROR\n";
+            return 0;
+        }
+        rowCount++;
+    }
+    return 0;
+
+}
