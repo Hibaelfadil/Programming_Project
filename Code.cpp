@@ -294,6 +294,71 @@ bool power(const Complex A[100][100], int rows, int cols, int p, Complex result[
     return true;
 }
 ////////////////////person 3 End /////////////////////////////////////////////////////////////////
+
+////////////Person 5: inverse and division///////////////////////////
+float magnitude(const Complex& z){
+    return sqrt(z.getReal() * z.getReal() + z.getImaginary() * z.getImaginary());
+}
+
+// Gauss-Jordan inverse. Returns false for rectangular or singular matrices.
+bool inverse(const Complex A[100][100], int rows, int cols, Complex result[100][100]){
+    if(rows != cols || rows == 0) return false;
+
+    Complex aug[100][200];
+    for(int i = 0; i < rows; i++){
+        for(int j = 0; j < cols; j++){
+            aug[i][j] = A[i][j];
+            aug[i][j + cols] = (i == j) ? Complex(1, 0) : Complex(0, 0);
+        }
+    }
+
+    const float tolerance = 1e-6f;
+    for(int col = 0; col < cols; col++){
+        int pivotRow = col;
+        for(int row = col + 1; row < rows; row++){
+            if(magnitude(aug[row][col]) > magnitude(aug[pivotRow][col])) pivotRow = row;
+        }
+        if(magnitude(aug[pivotRow][col]) < tolerance) return false;
+
+        if(pivotRow != col){
+            for(int j = 0; j < 2 * cols; j++){
+                Complex temp = aug[col][j];
+                aug[col][j] = aug[pivotRow][j];
+                aug[pivotRow][j] = temp;
+            }
+        }
+
+        Complex pivot = aug[col][col];
+        for(int j = 0; j < 2 * cols; j++) aug[col][j] = aug[col][j] / pivot;
+
+        for(int row = 0; row < rows; row++){
+            if(row == col) continue;
+            Complex factor = aug[row][col];
+            if(magnitude(factor) >= tolerance){
+                for(int j = 0; j < 2 * cols; j++){
+                    aug[row][j] = aug[row][j] - factor * aug[col][j];
+                }
+            }
+        }
+    }
+
+    for(int i = 0; i < rows; i++){
+        for(int j = 0; j < cols; j++) result[i][j] = aug[i][j + cols];
+    }
+    return true;
+}
+
+// Matrix division: A / B = A * inverse(B), using Person 3's multiply function.
+bool divide(const Complex A[100][100], int rowsA, int colsA,
+            const Complex B[100][100], int rowsB, int colsB,
+            Complex result[100][100]){
+    if(rowsB != colsB || colsA != rowsB) return false;
+
+    Complex inverseB[100][100];
+    if(!inverse(B, rowsB, colsB, inverseB)) return false;
+    return multiply(A, rowsA, colsA, inverseB, rowsB, colsB, result);
+}
+////////////////////person 5 End ////////////////////////////////////
 int main(){
     string s;
     getline(cin, s);
@@ -358,3 +423,4 @@ int main(){
     return 0;
 
 }
+/////////////////////////////////////////////////
