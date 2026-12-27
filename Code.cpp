@@ -4,6 +4,7 @@
 #include <string>
 #include <cmath>
 #include <sstream>
+#include "matrix_ops.h"
 #include <stdexcept> // not necessary but makes sure all compilers will be ale to compile the code
 #include <cctype> // provides character classification eg isdigit , isspace
 using namespace std;
