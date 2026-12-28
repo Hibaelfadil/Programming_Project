@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <cmath>
+#include <algorithm> // max
 #include <sstream>
 #include "matrix_ops.h"
 #include <stdexcept> // not necessary but makes sure all compilers will be ale to compile the code
@@ -90,6 +91,10 @@ bool parse_float(const string& str, float& value){
     if(str == "+" || str == "-"){
         return false;
     }
+    // stof also accepts words like "nan" and "0x10", so allow only number characters
+    if(str.find_first_not_of("0123456789+-.eE") != string::npos){
+        return false;
+    }
     try{
         size_t position = 0;
         value = std::stof(str, &position);
@@ -161,6 +166,16 @@ float complexMagnitudeSq(const Complex& z) {
     return (r * r) + (im * im);
 }
 
+// Largest magnitude in one column of the original matrix.
+// Used to tell a real pivot from a float rounding error.
+float largestInColumn(const Complex mat[100][100], int n, int col) {
+    float largest = 0;
+    for (int r = 0; r < n; ++r) {
+        largest = max(largest, sqrt(complexMagnitudeSq(mat[r][col])));
+    }
+    return largest;
+}
+
 // Computes the determinant of a Complex matrix up to 100x100
 Complex calculateDeterminant(Complex mat[100][100], int rows, int cols, bool& isValid) {
     if (!isSquareMatrix(rows, cols)) {
@@ -180,7 +195,6 @@ Complex calculateDeterminant(Complex mat[100][100], int rows, int cols, bool& is
     }
 
     Complex det(1.0f, 0.0f);
-    const float EPSILON = 1e-12f;
 
     for (int i = 0; i < n; ++i) {
         // Partial pivoting: find row with largest magnitude in column i
@@ -194,8 +208,10 @@ Complex calculateDeterminant(Complex mat[100][100], int rows, int cols, bool& is
             }
         }
 
-        // If pivot is zero, the matrix is singular (determinant = 0)
-        if (maxMag < EPSILON) {
+        // If pivot is zero (or only a float rounding error compared with the
+        // largest value in its column), the matrix is singular (determinant = 0)
+        float limit = 1e-5f * largestInColumn(mat, n, i);
+        if (maxMag <= limit * limit) {
             return Complex(0, 0);
         }
 
@@ -313,13 +329,13 @@ bool inverse(const Complex A[100][100], int rows, int cols, Complex result[100][
         }
     }
 
-    const float tolerance = 1e-6f;
     for(int col = 0; col < cols; col++){
         int pivotRow = col;
         for(int row = col + 1; row < rows; row++){
             if(magnitude(aug[row][col]) > magnitude(aug[pivotRow][col])) pivotRow = row;
         }
-        if(magnitude(aug[pivotRow][col]) < tolerance) return false;
+        // A pivot this small is only a float rounding error, so there is no inverse
+        if(magnitude(aug[pivotRow][col]) <= 1e-5f * largestInColumn(A, rows, col)) return false;
 
         if(pivotRow != col){
             for(int j = 0; j < 2 * cols; j++){
@@ -335,10 +351,8 @@ bool inverse(const Complex A[100][100], int rows, int cols, Complex result[100][
         for(int row = 0; row < rows; row++){
             if(row == col) continue;
             Complex factor = aug[row][col];
-            if(magnitude(factor) >= tolerance){
-                for(int j = 0; j < 2 * cols; j++){
-                    aug[row][j] = aug[row][j] - factor * aug[col][j];
-                }
+            for(int j = 0; j < 2 * cols; j++){
+                aug[row][j] = aug[row][j] - factor * aug[col][j];
             }
         }
     }
@@ -360,68 +374,152 @@ bool divide(const Complex A[100][100], int rowsA, int colsA,
     return multiply(A, rowsA, colsA, inverseB, rowsB, colsB, result);
 }
 ////////////////////person 5 End ////////////////////////////////////
-int main(){
+////////////Main program: reads the input, calls everyone's functions, prints the result////////////
+
+// Reads one matrix such as [1 2;3 4] from the user into M (Lujane's reading code).
+// Returns false if anything in the text is wrong.
+bool read_matrix(Complex M[100][100], int& rows, int& cols){
     string s;
     getline(cin, s);
     if(s.length() < 3){
-        cout << "ERROR\n";
-        return 0;
+        return false;
     }
     if(s[0] != '[' || s[s.length() - 1] != ']'){
-        cout << "ERROR\n";
-        return 0;
+        return false;
     }
-    for(int i = 1; i < s.length() -1; i++){
+    for(int i = 1; i < (int)s.length() - 1; i++){
         if(s[i] == '[' || s[i] == ']'){
-            cout << "ERROR\n";
-            return 0;
+            return false;
         }
     }
     string inner_part = s.substr(1, s.length() - 2);
     if(inner_part[0] == ';' || inner_part[inner_part.length() -1] == ';'){
-        cout << "ERROR\n";
-        return 0;
+        return false;
     }
     stringstream rowSplitter(inner_part);
     string row;
-    Complex Matrix[100][100];
     int rowCount = 0;
     int expected_column_count = -1;
     while(getline(rowSplitter, row, ';')){
         if(rowCount >= 100){
-            cout << "ERROR\n";
-            return 0;
+            return false;
         }
         stringstream tokenSplitter(row);
         string token;
         int columnCount = 0;
         while (tokenSplitter >> token){
             if(columnCount >= 100){
-                cout << "ERROR\n";
-                return 0;
+                return false;
             }
             Complex value;
             if(!parse_Complex(token, value)){
-                cout << "ERROR\n";
-                return 0;
+                return false;
             }
-            Matrix[rowCount][columnCount] = value;
+            M[rowCount][columnCount] = value;
             columnCount++;
         }
         if(columnCount == 0){
-            cout << "ERROR\n";
-            return 0;
+            return false;
         }
         if(expected_column_count == -1){
             expected_column_count = columnCount;
         }
         else if(columnCount != expected_column_count){
-            cout << "ERROR\n";
-            return 0;
+            return false;
         }
         rowCount++;
     }
-    return 0;
-
+    rows = rowCount;
+    cols = expected_column_count;
+    return true;
 }
-/////////////////////////////////////////////////
+
+// Copies a Complex array into Person 2's Matrix struct, so Person 2's functions can use it.
+void to_matrix(const Complex A[100][100], int rows, int cols, Matrix& m){
+    m.rows = rows;
+    m.cols = cols;
+    for(int i = 0; i < rows; i++){
+        for(int j = 0; j < cols; j++){
+            m.real[i][j] = A[i][j].getReal();
+            m.imag[i][j] = A[i][j].getImaginary();
+        }
+    }
+}
+
+int main(){
+    // static keeps these big arrays off the stack, which is only 1 MB on Windows
+    static Complex A[100][100], B[100][100], result[100][100];
+    static Matrix first, second, answer;
+    int rowsA = 0, colsA = 0, rowsB = 0, colsB = 0;
+
+    // 1. Read the first matrix
+    if(!read_matrix(A, rowsA, colsA)){
+        printErrorAndExit();
+    }
+
+    // 2. Read the operator
+    string op;
+    getline(cin, op);
+
+    // 3. These four operators need a second matrix
+    if(op == "+" || op == "-" || op == "*" || op == "/"){
+        if(!read_matrix(B, rowsB, colsB)){
+            printErrorAndExit();
+        }
+    }
+
+    // 4. Calculate. ok becomes false if the operation is not allowed.
+    bool ok = true;
+    int rows = rowsA, cols = colsA; // size of the result
+    if(op == "+" || op == "-"){
+        to_matrix(A, rowsA, colsA, first);
+        to_matrix(B, rowsB, colsB, second);
+        if(op == "+"){
+            addMatrices(first, second, answer); // prints ERROR itself if the sizes differ
+        }
+        else{
+            subtractMatrices(first, second, answer);
+        }
+        cout << matrixToString(answer);
+        return 0;
+    }
+    else if(op == "*"){
+        ok = multiply(A, rowsA, colsA, B, rowsB, colsB, result);
+        cols = colsB;
+    }
+    else if(op == "/"){
+        ok = divide(A, rowsA, colsA, B, rowsB, colsB, result);
+    }
+    else if(op == "^"){
+        string text;
+        getline(cin, text);
+        int p = 0;
+        ok = parse_power(text, p) && power(A, rowsA, colsA, p, result);
+    }
+    else if(op == "T"){
+        transpose(A, rowsA, colsA, result);
+        rows = colsA; // transpose swaps the sizes
+        cols = rowsA;
+    }
+    else if(op == "I"){
+        ok = inverse(A, rowsA, colsA, result);
+    }
+    else if(op == "D"){
+        Complex det = calculateDeterminant(A, rowsA, colsA, ok);
+        if(ok){
+            cout << elementToString(det.getReal(), det.getImaginary());
+            return 0;
+        }
+    }
+    else{
+        ok = false; // not one of the operators
+    }
+
+    // 5. Print the result
+    if(!ok){
+        printErrorAndExit();
+    }
+    to_matrix(result, rows, cols, answer);
+    cout << matrixToString(answer);
+    return 0;
+}
